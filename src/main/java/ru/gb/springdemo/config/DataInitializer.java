@@ -1,56 +1,66 @@
 package ru.gb.springdemo.config;
 
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
-import ru.gb.springdemo.model.Book;
-import ru.gb.springdemo.model.Reader;
-import ru.gb.springdemo.model.Issue;
-import ru.gb.springdemo.repository.BookRepository;
-import ru.gb.springdemo.repository.ReaderRepository;
-import ru.gb.springdemo.repository.IssueRepository;
+import ru.gb.springdemo.model.Role;
+import ru.gb.springdemo.model.User;
+import ru.gb.springdemo.repository.RoleRepository;
+import ru.gb.springdemo.repository.UserRepository;
 
-import java.time.LocalDateTime;
+import java.util.Set;
 
 @Component
 public class DataInitializer implements CommandLineRunner {
 
-    private final BookRepository bookRepository;
-    private final ReaderRepository readerRepository;
-    private final IssueRepository issueRepository;
+    private final UserRepository userRepository;
+    private final RoleRepository roleRepository;
+    private final PasswordEncoder passwordEncoder;
 
-    public DataInitializer(BookRepository bookRepository,
-                           ReaderRepository readerRepository,
-                           IssueRepository issueRepository) {
-        this.bookRepository = bookRepository;
-        this.readerRepository = readerRepository;
-        this.issueRepository = issueRepository;
+    public DataInitializer(UserRepository userRepository, RoleRepository roleRepository, PasswordEncoder passwordEncoder) {
+        this.userRepository = userRepository;
+        this.roleRepository = roleRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Override
     public void run(String... args) throws Exception {
-        issueRepository.deleteAll();
-        bookRepository.deleteAll();
-        readerRepository.deleteAll();
+        if (roleRepository.count() == 0) {
+            Role adminRole = new Role();
+            adminRole.setName("ADMIN");
+            roleRepository.save(adminRole);
 
-        Book book1 = bookRepository.save(new Book("Война и мир"));
-        Book book2 = bookRepository.save(new Book("Преступление и наказание"));
-        Book book3 = bookRepository.save(new Book("Мастер и Маргарита"));
-        Book book5 = bookRepository.save(new Book("Гарри Поттер и философский камень"));
+            Role readerRole = new Role();
+            readerRole.setName("READER");
+            roleRepository.save(readerRole);
 
-        Reader reader1 = readerRepository.save(new Reader("Иван Иванов"));
-        Reader reader2 = readerRepository.save(new Reader("Петр Петров"));
-        Reader reader3 = readerRepository.save(new Reader("Мария Сидорова"));
+            Role userRole = new Role();
+            userRole.setName("USER");
+            roleRepository.save(userRole);
+        }
 
-        Issue issue1 = new Issue(book1.getId(), reader1.getId());
-        issueRepository.save(issue1);
+        if (userRepository.count() == 0) {
+            Role adminRole = roleRepository.findByName("ADMIN").get();
+            Role readerRole = roleRepository.findByName("READER").get();
+            Role userRole = roleRepository.findByName("USER").get();
 
-        Issue issue2 = new Issue(book2.getId(), reader1.getId());
-        issue2.setReturnedAt(LocalDateTime.now().minusDays(5));
-        issueRepository.save(issue2);
+            User admin = new User();
+            admin.setUsername("admin");
+            admin.setPassword(passwordEncoder.encode("admin"));
+            admin.setRoles(Set.of(adminRole, readerRole, userRole));
+            userRepository.save(admin);
 
-        Issue issue3 = new Issue(book3.getId(), reader2.getId());
-        issueRepository.save(issue3);
+            User reader = new User();
+            reader.setUsername("reader");
+            reader.setPassword(passwordEncoder.encode("reader"));
+            reader.setRoles(Set.of(readerRole, userRole));
+            userRepository.save(reader);
 
-        System.out.println("Тестовые данные добавлены");
+            User user = new User();
+            user.setUsername("user");
+            user.setPassword(passwordEncoder.encode("user"));
+            user.setRoles(Set.of(userRole));
+            userRepository.save(user);
+        }
     }
 }
